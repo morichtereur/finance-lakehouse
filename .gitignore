@@ -1,0 +1,13 @@
+*.duckdb
+*.duckdb.wal
+target/
+logs/
+dbt_packages/
+__pycache__/
+.pytest_cache/
+.user.yml
+.venv/
+.env
+.databricks/
+.DS_Store
+mlruns/

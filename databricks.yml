@@ -1,0 +1,36 @@
+# Workspace host is not in here: it comes from DATABRICKS_HOST or a CLI profile.
+bundle:
+  name: finance-lakehouse
+
+include:
+  - resources/*.yml
+
+sync:
+  exclude:
+    - .github/**
+    - tests/**
+    - scripts/**
+
+variables:
+  catalog:
+    description: Unity Catalog catalog. Free Edition creates "workspace".
+    default: workspace
+  schema:
+    description: Schema for the published tables, also the prefix for _raw, _staging and _audit.
+    default: finance_lakehouse
+  warehouse_id:
+    description: The SQL warehouse dbt runs on.
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      schema: finance_lakehouse_dev
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

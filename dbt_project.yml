@@ -1,0 +1,45 @@
+name: finance_lakehouse
+version: "0.1.0"
+profile: finance_lakehouse
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests_dbt"]
+
+vars:
+  # Folder holding the raw CSVs. DuckDB reads the local path; Databricks reads
+  # the Unity Catalog volume. Override with --vars or RAW_PATH.
+  raw_path: >-
+    {{ env_var('RAW_PATH', '') }}
+
+seeds:
+  finance_lakehouse:
+    +schema: audit
+    expected_figures:
+      +column_types:
+        mart: string
+        entity: string
+        month: string
+        metric: string
+        value: double
+
+models:
+  finance_lakehouse:
+    raw:
+      +schema: raw
+      +materialized: table     # Delta on Databricks
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: audit           # built and tested here first
+      +materialized: table
+    published:
+      +materialized: table     # target schema itself; reached only if every test passed
+      +persist_docs:           # descriptions from schema.yml become catalog comments
+        relation: true
+        columns: true

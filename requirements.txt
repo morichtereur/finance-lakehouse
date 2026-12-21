@@ -1,0 +1,7 @@
+# Pinned: the parity claim is only as good as the versions it was tested on.
+dbt-core==1.12.8
+dbt-duckdb==1.12.0
+dbt-databricks==1.13.2
+duckdb==2.0.1
+pytest==9.2.0
+mlflow-skinny==3.19.0

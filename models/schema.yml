@@ -1,0 +1,193 @@
+version: 2
+
+models:
+  - name: stg_gl_lines
+    description: >
+      The governed general ledger: three entity extracts normalised into one
+      view — dates parsed per dialect, decimal commas repaired, account codes
+      trimmed, the doubled DE01 March 2025 extract deduplicated, and every
+      amount carried in both document currency and EUR.
+    columns:
+      - name: entity
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DE01", "NL01", "PL01"]
+      - name: doc_id
+        data_tests: [not_null]
+      - name: line_no
+        data_tests: [not_null]
+      - name: posting_date
+        data_tests: [not_null]
+      - name: account
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_accounts')
+                field: account
+      - name: currency
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["EUR", "PLN"]
+      - name: debit_eur
+        data_tests: [not_null]
+      - name: credit_eur
+        data_tests: [not_null]
+
+  - name: stg_accounts
+    description: The chart of accounts, each account mapped once to a statement and a line.
+    columns:
+      - name: account
+        data_tests: [not_null, unique]
+      - name: statement
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["PL", "BS"]
+      - name: line
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["asset", "liability", "equity", "revenue", "cogs", "opex"]
+
+  - name: stg_ar_invoices
+    description: The receivables subledger, typed and converted.
+    columns:
+      - name: invoice_id
+        data_tests: [not_null, unique]
+      - name: entity
+        data_tests: [not_null]
+      - name: amount_dc
+        data_tests: [not_null]
+      - name: amount_eur
+        data_tests: [not_null]
+
+  - name: stg_ap_invoices
+    description: The payables subledger, typed and converted.
+    columns:
+      - name: invoice_id
+        data_tests: [not_null, unique]
+      - name: amount_eur
+        data_tests: [not_null]
+
+  - name: fct_pnl_monthly
+    description: Monthly P&L in EUR, long format, lines inherited from the chart of accounts.
+    columns:
+      - name: entity
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: line
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["revenue", "cogs", "opex"]
+      - name: amount_eur
+        data_tests: [not_null]
+
+  - name: fct_working_capital_monthly
+    description: >
+      Working capital per entity and month with governed ratio definitions;
+      ratios are NULL until their full trailing window exists.
+    columns:
+      - name: entity
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: ar_end_eur
+        data_tests: [not_null]
+      - name: ap_end_eur
+        data_tests: [not_null]
+      - name: inv_end_eur
+        data_tests: [not_null]
+
+  - name: fct_dso_definitions
+    description: Three accepted DSO formulas computed side by side at group level.
+    columns:
+      - name: month
+        data_tests: [not_null, unique]
+
+  - name: fct_naive_consolidation
+    description: >
+      The un-staged consolidation kept as a foil — duplicates in, złoty read
+      as euros — so the cost of skipping the staging layer stays measured
+      rather than asserted.
+    columns:
+      - name: month
+        data_tests: [not_null, unique]
+
+  - name: release_gate
+    description: One row per passed build. Depends on every tested model, so any failed test skips it.
+
+  - name: pnl_monthly
+    description: Monthly P&L per entity in EUR, one row per statement line. Published only when every reconciliation test passed.
+    columns:
+      - name: entity
+        description: Legal entity (DE01, NL01, PL01). No GROUP row, sum the entities instead.
+      - name: month
+        description: Posting month as YYYY-MM.
+      - name: line
+        description: Statement line from the chart of accounts (revenue, cogs or opex).
+      - name: amount_eur
+        description: Amount in EUR at the monthly rate. Revenue and costs are both positive.
+
+  - name: working_capital_monthly
+    description: Working capital balances and ratios per entity and for the GROUP, in EUR. Published only when every reconciliation test passed.
+    columns:
+      - name: entity
+        description: Legal entity (DE01, NL01, PL01) or GROUP.
+      - name: month
+        description: Month as YYYY-MM. Balances are at month end.
+      - name: revenue_eur
+        description: Revenue of the month.
+      - name: cogs_eur
+        description: Cost of goods sold of the month.
+      - name: ar_end_eur
+        description: Trade receivables at month end.
+      - name: ap_end_eur
+        description: Trade payables at month end.
+      - name: inv_end_eur
+        description: Inventory at month end.
+      - name: dso
+        description: Days sales outstanding, countback method over up to 12 months. NULL in the first two months.
+      - name: dio
+        description: Days inventory outstanding. Closing inventory over trailing three-month COGS, times the days in those months.
+      - name: dpo
+        description: Days payables outstanding. Closing payables over trailing three-month purchases, times the days in those months.
+      - name: ccc
+        description: Cash conversion cycle, DSO plus DIO minus DPO.
+
+  - name: dso_definitions
+    description: Three common DSO formulas side by side at GROUP level. The countback version is the governed one. Published only when every reconciliation test passed.
+    columns:
+      - name: month
+        description: Month as YYYY-MM.
+      - name: revenue_eur
+        description: GROUP revenue of the month.
+      - name: ar_end_eur
+        description: GROUP trade receivables at month end.
+      - name: dso_ending_balance
+        description: Closing receivables over revenue of the month, times days in the month.
+      - name: dso_rolling_quarter
+        description: Average receivables of three month ends over three-month revenue, times days.
+      - name: dso_countback
+        description: Governed DSO, identical to dso in working_capital_monthly.
+
+  - name: naive_consolidation
+    description: Revenue as a careless consolidation would report it, against the governed figure. Not for reporting. Published only when every reconciliation test passed.
+    columns:
+      - name: month
+        description: Month as YYYY-MM.
+      - name: naive_revenue
+        description: Revenue with PLN read as EUR and the doubled March 2025 extract left in.
+      - name: governed_revenue_eur
+        description: Correct GROUP revenue in EUR.
+      - name: overstatement_eur
+        description: Naive revenue minus governed revenue.

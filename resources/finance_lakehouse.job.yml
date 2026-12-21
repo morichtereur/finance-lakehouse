@@ -1,0 +1,46 @@
+resources:
+  jobs:
+    finance_lakehouse_build:
+      name: finance-lakehouse-build
+      description: Load the raw extracts, then build, test and publish the marts.
+      max_concurrent_runs: 1
+
+      parameters:
+        # "missing_invoice" drops one customer invoice, to show that a bad load
+        # is not published. The load script accepts it only in a _dev schema.
+        - name: inject_fault
+          default: none
+
+      tasks:
+        - task_key: load_landing
+          environment_key: load
+          spark_python_task:
+            python_file: ../jobs/load_landing.py
+            parameters:
+              - ${workspace.file_path}/data/raw
+              - ${var.catalog}
+              - ${var.schema}
+              - "{{job.parameters.inject_fault}}"
+
+        - task_key: build_test_publish
+          depends_on:
+            - task_key: load_landing
+          environment_key: dbt
+          dbt_task:
+            project_directory: ../
+            profiles_directory: dbt_profiles_job/
+            commands:
+              - >-
+                dbt build --target databricks
+                --vars '{"catalog": "${var.catalog}", "schema": "${var.schema}", "warehouse_id": "${var.warehouse_id}"}'
+
+      environments:
+        - environment_key: load
+          spec:
+            environment_version: "5"
+        - environment_key: dbt
+          spec:
+            environment_version: "5"
+            dependencies:
+              - dbt-core==1.12.8
+              - dbt-databricks==1.13.2

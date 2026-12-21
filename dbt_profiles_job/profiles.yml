@@ -1,0 +1,15 @@
+# Used only by the Databricks job. The job supplies host and a short-lived token
+# as environment variables; nothing secret is stored here.
+finance_lakehouse:
+  target: databricks
+  outputs:
+    databricks:
+      type: databricks
+      method: http
+      host: "{{ env_var('DBT_HOST') }}"
+      http_path: "/sql/1.0/warehouses/{{ var('warehouse_id') }}"
+      token: "{{ env_var('DBT_ACCESS_TOKEN') }}"
+      catalog: "{{ var('catalog') }}"
+      schema: "{{ var('schema') }}"
+      threads: 4
+      connect_timeout: 600

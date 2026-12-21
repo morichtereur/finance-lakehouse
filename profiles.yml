@@ -1,0 +1,19 @@
+finance_lakehouse:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'lakehouse.duckdb') }}"
+      schema: finance_lakehouse
+      threads: 4
+
+    # OAuth in the browser for local runs; no secret is stored anywhere.
+    databricks:
+      type: databricks
+      catalog: "{{ env_var('DATABRICKS_CATALOG', 'workspace') }}"
+      schema: "{{ env_var('LAKEHOUSE_SCHEMA', 'finance_lakehouse') }}"
+      host: "{{ env_var('DATABRICKS_HOST', 'not-set') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH', 'not-set') }}"
+      auth_type: oauth
+      threads: 4
+      connect_timeout: 600

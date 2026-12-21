@@ -1,0 +1,2 @@
+# Only for scripts/check_on_spark.py. Needs Java 17 or later.
+pyspark==4.3.0
