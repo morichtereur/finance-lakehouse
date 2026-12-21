@@ -1,5 +1,7 @@
 # finance-lakehouse
 
+[![tests](https://github.com/morichtereur/finance-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/morichtereur/finance-lakehouse/actions/workflows/ci.yml)
+
 A finance data pipeline on Databricks in which bad data cannot reach the reports, and an agent that answers questions about it without writing SQL or figures.
 
 All data is synthetic. No client data.
@@ -42,11 +44,12 @@ flowchart LR
 | Median time per question | 3.8 s |
 | Cost per 100 questions, list price | $0.04 |
 | Bundle deploy and Databricks job | not run |
-| GitHub Actions workflows | not run |
+| GitHub Actions: DuckDB build, 100 tests, Databricks SQL on Spark | passed |
+| GitHub Actions: manual bundle deploy | not run |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Each question is traced in MLflow. Reports: `evals/results/`.
 
-The miss: asked about Q3, the agent compared July with September instead of June with September. The figures were real, the period was wrong. Answers now state the months compared.
+The miss: for Q3, the agent compared July with September instead of June with September. The figures were real, the period was wrong. Answers now state the months compared.
 
 ## Limits
 
@@ -55,7 +58,7 @@ The miss: asked about Q3, the agent compared July with September instead of June
 - One run per eval, so no measure of variation. The held-out questions were written by the same author as the fixes.
 - Five of 58 questions took a minute, probably Free Edition rate limiting.
 - The four published tables are replaced one after another, not in one transaction.
-- The data is small and clean apart from the planted faults. Nothing here shows behaviour at scale.
+- The data is small and clean apart from planted faults. Nothing here shows scale.
 - Built on Databricks Free Edition: non-commercial use only.
 
 ## Run it
