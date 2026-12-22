@@ -39,4 +39,8 @@ jobs:
       - run: databricks bundle validate
       - run: databricks bundle deploy
       - if: ${{ inputs.run_job }}
-        run: databricks bundle run finance_lakehouse_build
+        name: Run the job
+        shell: bash          # with pipefail, so a failed job still fails this step
+        run: |
+          # The output holds a signed download link to the dbt logs. Keep it out of the public log.
+          databricks bundle run finance_lakehouse_build 2>&1 | sed '/artifacts_link/d'

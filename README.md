@@ -43,9 +43,8 @@ flowchart LR
 | Must refuse | 16/16 |
 | Median time per question | 3.8 s |
 | Cost per 100 questions, list price | $0.04 |
-| Bundle deploy and Databricks job | not run |
+| Bundle deployed from GitHub, job run on Databricks (`dev`) | passed, 2 min 36 s |
 | GitHub Actions: DuckDB build, 100 tests, Databricks SQL on Spark | passed |
-| GitHub Actions: manual bundle deploy | not run |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Each question is traced in MLflow. Reports: `evals/results/`.
 
