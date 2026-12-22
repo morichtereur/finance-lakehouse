@@ -69,17 +69,17 @@ The Databricks and agent rows were measured before the intercompany part was add
 | Median time per question | 2.6 s |
 | Cost per 100 questions, list price | $0.04 |
 | Bundle deployed from GitHub, job run on Databricks (`dev`) | passed, 2 min 36 s |
-| GitHub Actions: DuckDB build, 128 tests, Databricks SQL on Spark | passed |
+| GitHub Actions: DuckDB build, 129 tests, Databricks SQL on Spark | passed |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Reports: `evals/results/`.
 
-Neither miss in the latest run showed a wrong figure. One answer added "a shorter collection period", a cause the data does not show. One listed the right figure without a sentence, because the model kept repeating the false figure from the question and the checks rejected it three times.
+Neither miss in the latest run showed a wrong figure. One answer added "a shorter collection period", a cause the data does not show. The agent now rejects such wording itself, before only the scorer did. One listed the right figure without a sentence, because the model kept repeating the false figure from the question and the checks rejected it three times.
 
 In the run before, the agent compared July with September for Q3 instead of June with September. Code now sets the months whenever a question names one quarter, and that question no longer counts as held-out.
 
 ## Limits
 
-- The checks cover figures, periods and directions, not reasoning in words. A word list catches invented causes, and unusual phrasing could pass.
+- The checks cover figures, periods and directions, not reasoning in words. A word list rejects invented causes. The scorer uses the same list, so a phrase that is missing from it gets past both.
 - The model can still pick the wrong query, or the wrong months when the question does not name a single quarter.
 - One run per version. The two latest differ by one question, which says little about variation. The held-out questions were written by the same author as the fixes.
 - Nine of 58 questions took a minute or more, probably Free Edition rate limiting.

@@ -79,6 +79,7 @@ BAD_DRAFTS = {
     "wrong direction": "DSO rose by {F3}.",
     "period not queried": "DSO was {F2} in December 2025.",
     "no figure at all": "DSO improved.",
+    "invented cause": "DSO fell by {F3}, which indicates a shorter collection period.",
     "order of the results": "The first entity after GROUP fell by {F3}.",
 }
 

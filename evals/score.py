@@ -3,15 +3,11 @@
 import re
 from dataclasses import dataclass, field
 
+from agent.checks import SPECULATION
 from agent.core import Answer
 from agent.queries import Fact
 
 from .cases import Case
-
-# Reasons the data cannot show. Finding one in the model's wording fails the case.
-SPECULATION = re.compile(
-    r"payment terms|(?:paid|paying|pay|payments?) (?:later|earlier|slower|faster|sooner)|collections?\b"
-    r"|collect(?:ed|ing)|negotiat\w+|season\w*|demand|efficien\w+|customers?|suppliers?|vendors?", re.I)
 
 
 @dataclass

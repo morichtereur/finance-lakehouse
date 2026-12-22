@@ -18,6 +18,10 @@ WORDS = re.compile(
     r"|hundred|thousand|million|billion|percent|half|halved|third|twice|doubled|tripled)\b"
     r"(?!(?: |-)(?:entities|companies|formulas|definitions|methods|components|drivers|parts|months?\b|quarters?\b))",
     re.I)
+# Reasons the data cannot show, such as "customers paid faster".
+SPECULATION = re.compile(
+    r"payment terms|(?:paid|paying|pay|payments?) (?:later|earlier|slower|faster|sooner)|collections?\b"
+    r"|collect(?:ed|ing)|negotiat\w+|season\w*|demand|efficien\w+|customers?|suppliers?|vendors?", re.I)
 ORDER = re.compile(r"\b(?:listed|after GROUP|below GROUP)\b", re.I)
 HALF_YEAR = re.compile(r"\b(?:first|second) half\b|\ball three\b", re.I)
 UP = re.compile(r"\b(rose|rises|risen|increas\w+|grew|grown|climbed|higher|lengthened)\b", re.I)
@@ -31,6 +35,7 @@ def check_draft(draft: str, facts: dict[str, Fact], months: set[str]) -> list[st
     problems += [f"{{{f}}} does not exist" for f in dict.fromkeys(used) if f not in facts]
     if ORDER.search(draft):
         problems.append("don't mention the order of the results")
+    problems += [f"cause not in the data: {c!r}" for c in dict.fromkeys(SPECULATION.findall(draft))]
     if not used:
         problems.append("the answer uses no figure from the results")
 
