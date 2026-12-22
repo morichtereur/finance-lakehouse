@@ -25,12 +25,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
       DATABRICKS_BUNDLE_TARGET: ${{ inputs.target }}
     steps:
       - uses: actions/checkout@v5
       - uses: databricks/setup-cli@main
+      - name: Hide workspace address and user name in this public log
+        run: |
+          user=$(databricks current-user me --output json | jq -er .userName)
+          host=${DATABRICKS_HOST#https://}
+          for value in "$user" "${user%%@*}" "${host%/}"; do echo "::add-mask::$value"; done
       - run: databricks bundle validate
       - run: databricks bundle deploy
       - if: ${{ inputs.run_job }}
