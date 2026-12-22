@@ -54,36 +54,35 @@ A release stops when a seller and buyer have more than 0.5% of their volume sinc
 
 ## Results
 
-The Databricks and agent rows were measured before the intercompany part was added.
-
 | Check | Result |
 |---|---|
-| Build on Databricks, 2X-Small warehouse | 70/70, about 45 s |
+| Build on Databricks, 2X-Small warehouse | 98/98, 73 s |
 | 1,272 figures, Databricks vs original DuckDB project | all within 0.005 |
 | One of 7,394 invoices removed, on Databricks | build failed, published tables unchanged |
 | Agent, first run (`gpt-oss-120b`) | 36/43 |
 | Agent, after fixes, on a larger set | 57/58 |
-| Agent, latest run on the current code | 56/58 |
-| of these, held-out questions | 14/14 |
+| Agent, before the intercompany part | 56/58 |
+| Agent, latest run, with six intercompany questions | 61/64 |
+| of these, held-out questions | 15/16 |
 | Must refuse | 16/16 |
-| Median time per question | 2.6 s |
+| Median time per question | 2.8 s |
 | Cost per 100 questions, list price | $0.04 |
 | Bundle deployed from GitHub, job run on Databricks (`dev`) | passed, 2 min 36 s |
 | GitHub Actions: DuckDB build, 129 tests, Databricks SQL on Spark | passed |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Reports: `evals/results/`.
 
-Neither miss in the latest run showed a wrong figure. One answer added "a shorter collection period", a cause the data does not show. The agent now rejects such wording itself, before only the scorer did. One listed the right figure without a sentence, because the model kept repeating the false figure from the question and the checks rejected it three times.
+None of the three misses showed a wrong figure. Two named the right company but left out its figure. One listed the right figure without a sentence, because the model kept repeating the false figure from the question and the checks rejected it three times.
 
-In the run before, the agent compared July with September for Q3 instead of June with September. Code now sets the months whenever a question names one quarter, and that question no longer counts as held-out.
+Earlier runs led to two rules in code: it sets the months whenever a question names one quarter, and it rejects causes the data does not show.
 
 ## Limits
 
 - The checks cover figures, periods and directions, not reasoning in words. A word list rejects invented causes. The scorer uses the same list, so a phrase that is missing from it gets past both.
 - The model can still pick the wrong query, or the wrong months when the question does not name a single quarter.
-- One run per version. The two latest differ by one question, which says little about variation. The held-out questions were written by the same author as the fixes.
-- Nine of 58 questions took a minute or more, probably Free Edition rate limiting.
-- The four published tables are replaced one after another, not in one transaction.
+- One run per version, so variation is not measured. The held-out questions were written by the same author as the fixes.
+- Nine of 64 questions took a minute or more, probably Free Edition rate limiting.
+- The seven published tables are replaced one after another, not in one transaction.
 - Intercompany covers services only: no goods, so no unrealised profit in inventory, and no payments or loans. The tolerance is invented.
 - The data is small and clean apart from planted faults. Nothing here shows scale.
 - Built on Databricks Free Edition: non-commercial use only.
