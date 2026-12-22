@@ -68,6 +68,11 @@ class Query:
         """True when the query sets one month against another."""
         return self.name in ("kpi_change", "ccc_drivers", "dso_drivers")
 
+    @property
+    def totals(self) -> bool:
+        """True when the query adds up every month in a range."""
+        return self.name in ("pnl_summary", "naive_overstatement")
+
 
 WHERE_NOTE = ("The data shows where a change came from, not why customers or suppliers "
               "behaved differently.")
@@ -143,8 +148,8 @@ order by case when a.entity = 'GROUP' then 0 else 1 end, abs(b.dso - a.dso) desc
          Column("receivables_pct", "change in receivables, {entity}", "pct", True),
          Column("revenue_pct", "change in trailing three-month revenue, {entity}", "pct", True)],
         WHERE_NOTE,
-        "State the GROUP change in DSO. Then name the entity listed first after GROUP, which moved most, "
-        "with its change in DSO, and any entity that moved the other way."),
+        "State the GROUP change in DSO. The entity directly below GROUP in the results moved most: give its "
+        "code and its change in DSO, then any entity that moved the other way. Don't mention the order of the results."),
     Query(
         "pnl_summary", "P&L over a range of months: revenue, COGS, gross profit, opex, EBIT, gross margin and EBIT margin.",
         {"entity": "entity", "from_month": "month", "to_month": "month"},
@@ -232,6 +237,19 @@ def check_call(name: str, params: dict) -> dict[str, str]:
         if name == "kpi_trend" and ALL_MONTHS.index(last) - ALL_MONTHS.index(first) > 11:
             raise BadCall("kpi_trend covers at most 12 months")
     return dict(params)
+
+
+def apply_quarter(name: str, params: dict, quarter: tuple[str, str, str] | None) -> dict:
+    """Set the months of a quarter named in the question, whatever the model chose."""
+    query = QUERIES.get(name)
+    if quarter is None or query is None or not isinstance(params, dict) or "from_month" not in params:
+        return params
+    before, first, last = quarter
+    if query.compares:
+        return {**params, "from_month": before, "to_month": last}
+    if query.totals:
+        return {**params, "from_month": first, "to_month": last}
+    return params
 
 
 def to_facts(query: Query, params: dict, rows: list[dict]) -> list[Fact]:

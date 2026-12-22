@@ -18,6 +18,7 @@ WORDS = re.compile(
     r"|hundred|thousand|million|billion|percent|half|halved|third|twice|doubled|tripled)\b"
     r"(?!(?: |-)(?:entities|companies|formulas|definitions|methods|components|drivers|parts|months?\b|quarters?\b))",
     re.I)
+ORDER = re.compile(r"\b(?:listed|after GROUP|below GROUP)\b", re.I)
 HALF_YEAR = re.compile(r"\b(?:first|second) half\b|\ball three\b", re.I)
 UP = re.compile(r"\b(rose|rises|risen|increas\w+|grew|grown|climbed|higher|lengthened)\b", re.I)
 DOWN = re.compile(r"\b(fell|falls|fallen|decreas\w+|declin\w+|dropped|lower|shortened|shrank)\b", re.I)
@@ -28,6 +29,8 @@ def check_draft(draft: str, facts: dict[str, Fact], months: set[str]) -> list[st
     problems = []
     used = PLACEHOLDER.findall(draft)
     problems += [f"{{{f}}} does not exist" for f in dict.fromkeys(used) if f not in facts]
+    if ORDER.search(draft):
+        problems.append("don't mention the order of the results")
     if not used:
         problems.append("the answer uses no figure from the results")
 

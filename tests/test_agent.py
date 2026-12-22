@@ -13,8 +13,8 @@ sys.path.insert(0, str(ROOT))
 from agent import checks                                             # noqa: E402
 from agent.core import PLAN, WRITE, Agent                            # noqa: E402
 from agent.models import Reply                                       # noqa: E402
-from agent.periods import between                                    # noqa: E402
-from agent.queries import QUERIES, BadCall, Fact, OutsideData, check_call   # noqa: E402
+from agent.periods import between, quarter_in                                    # noqa: E402
+from agent.queries import QUERIES, BadCall, Fact, OutsideData, apply_quarter, check_call   # noqa: E402
 from agent.stores import DuckDBStore                                 # noqa: E402
 
 
@@ -79,6 +79,7 @@ BAD_DRAFTS = {
     "wrong direction": "DSO rose by {F3}.",
     "period not queried": "DSO was {F2} in December 2025.",
     "no figure at all": "DSO improved.",
+    "order of the results": "The first entity after GROUP fell by {F3}.",
 }
 
 
@@ -159,3 +160,39 @@ def test_final_check_works_on_its_own():
     assert checks.check_answer("DSO was 139.70 days.", facts, months)
     assert checks.check_answer("DSO was 39.71 days.", facts, months)
     assert checks.check_answer("DSO was 39.70 days in 2024.", facts, months) == ["2024"]
+
+
+@pytest.mark.parametrize("question, months", [
+    ("Why did DSO move in Q3?", ("2025-06", "2025-07", "2025-09")),
+    ("Krakow's cash conversion cycle in q3 2025?", ("2025-06", "2025-07", "2025-09")),
+    ("Opex of NL01 in the first quarter of 2024?", ("2023-12", "2024-01", "2024-03")),
+    ("DSO change from Q2 to Q3?", None),
+    ("DSO in Q3 against a year earlier?", None),
+    ("DSO in Q3 2025 against 2024?", None),
+    ("DSO from July to September in Q3?", None),
+    ("How did DSO move in September?", None),
+])
+def test_one_named_quarter_has_fixed_months(question, months):
+    assert quarter_in(question) == months
+
+
+def test_code_overrules_the_months_the_model_chose(store):
+    """The one miss in the published eval: July with September for Q3."""
+    model = Scripted(plan("ccc_drivers", entity="PL01", from_month="2025-07", to_month="2025-09"),
+                     {"answer": "The cycle rose by {F3}. The largest effect was DPO with {F6}."})
+    a = Agent(model, store).ask("What was behind the move in Krakow's cash conversion cycle in Q3 2025?")
+    assert a.calls[0]["params"] == {"entity": "PL01", **Q3}
+    assert "Compared: June 2025 with September 2025." in a.text
+    assert a.rejected == ["months: set to 2025-06 and 2025-09"]
+
+
+def test_a_quarter_total_covers_its_three_months():
+    wrong = {"entity": "DE01", "from_month": "2025-06", "to_month": "2025-09"}
+    fixed = apply_quarter("pnl_summary", wrong, quarter_in("Revenue of DE01 in Q3 2025?"))
+    assert (fixed["from_month"], fixed["to_month"]) == ("2025-07", "2025-09")
+
+
+def test_a_change_in_the_first_quarter_of_the_data_is_refused(store):
+    """It needs December 2023, which the books don't hold."""
+    model = Scripted(plan("kpi_change", entity="GROUP", metric="dso", from_month="2024-01", to_month="2024-03"))
+    assert Agent(model, store).ask("How did DSO change in Q1 2024?").refused == "outside_data"

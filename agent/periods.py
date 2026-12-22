@@ -34,3 +34,27 @@ def period_is_covered(match: re.Match, months: set[str]) -> bool:
         return any((int(m[5:]) + 2) // 3 == quarter and match["q_year"] in (None, m[:4])
                    for m in months)
     return any(m[:4] == match["year"] for m in months)
+
+
+_WORDS = {"first": 1, "second": 2, "third": 3, "fourth": 4}
+QUARTER = re.compile(r"\b(?:q(?P<q>[1-4])|(?P<word>first|second|third|fourth) quarter)(?:,? (?:of )?(?P<year>20\d\d))?\b", re.I)
+_OTHER_PERIOD = re.compile(
+    rf"\b(?:{_NAME}|20\d\d-\d\d|year[- ](?:earlier|ago|on[- ]year|over[- ]year)|yoy"
+    r"|(?:last|previous|prior|same|full) (?:year|quarter)|20\d\d|half|since|until)\b")
+
+
+def quarter_in(question: str) -> tuple[str, str, str] | None:
+    """(month before, first month, last month) when the question names one quarter and no other period.
+
+    The model once compared July with September for "Q3". Which months a quarter
+    covers is a rule, so code applies it. Anything ambiguous returns None and
+    stays with the model. Without a year, 2025 is meant.
+    """
+    named = list(QUARTER.finditer(question))
+    if len(named) != 1 or _OTHER_PERIOD.search(QUARTER.sub(" ", question)):
+        return None
+    m = named[0]
+    year, quarter = int(m["year"] or 2025), int(m["q"] or _WORDS[m["word"].lower()])
+    first = 3 * quarter - 2
+    before = f"{year}-{first - 1:02d}" if first > 1 else f"{year - 1}-12"
+    return before, f"{year}-{first:02d}", f"{year}-{first + 2:02d}"

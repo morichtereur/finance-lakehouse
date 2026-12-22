@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 
 from . import checks, tracing
 from .models import parse_json
-from .periods import FIRST, LAST, between, label
-from .queries import (ENTITIES, METRICS, QUERIES, BadCall, Fact, OutsideData, catalogue,
-                      check_call, to_facts)
+from .periods import FIRST, LAST, between, label, quarter_in
+from .queries import (ENTITIES, METRICS, QUERIES, BadCall, Fact, OutsideData, apply_quarter,
+                      catalogue, check_call, to_facts)
 
 REFUSALS = {
     "forecast": "I can't answer that. I report what the books show and don't forecast.",
@@ -136,6 +136,7 @@ class Agent:
 
     def _plan(self, question: str, out: Answer) -> list[dict] | None:
         user = f"Question: {question}"
+        quarter = quarter_in(question)
         for _ in range(2):
             try:
                 plan = self._call(PLAN, user, out)
@@ -146,7 +147,14 @@ class Agent:
                 calls = plan.get("calls")
                 if plan.get("action") != "query" or not isinstance(calls, list) or not 1 <= len(calls) <= 3:
                     raise BadCall("reply with action query and 1 to 3 calls, or action refuse")
-                return [{"name": c["name"], "params": check_call(c["name"], c["params"])} for c in calls]
+                checked = []
+                for c in calls:
+                    params = check_call(c["name"], apply_quarter(c["name"], c["params"], quarter))
+                    if params != c["params"]:
+                        out.rejected.append(f"months: set to {params['from_month']} and {params['to_month']}")
+                    if (call := {"name": c["name"], "params": params}) not in checked:
+                        checked.append(call)
+                return checked
             except OutsideData:
                 out.refused = "outside_data"
                 return None

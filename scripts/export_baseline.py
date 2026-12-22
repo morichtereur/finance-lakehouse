@@ -1,7 +1,7 @@
 """Write seeds/expected_figures.csv from a built DuckDB file.
 
 The committed baseline came from the original finance-data-foundation project
-(morichtereur.github.io, commit cd14b43), not from this repo, so it is an
+(morichtereur.github.io, commit d26ffdc), not from this repo, so it is an
 independent reference. Re-export only when the figures are meant to change.
 
     python scripts/export_baseline.py path/to/fdf.duckdb [schema]
