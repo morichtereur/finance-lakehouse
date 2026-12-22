@@ -31,7 +31,7 @@ class DatabricksStore:
         if r.status.state != StatementState.SUCCEEDED:
             raise RuntimeError(f"query failed: {r.status.error}")
         columns = r.manifest.schema.columns
-        text = {c.name for c in columns if c.name in ("entity", "month")}
+        text = {c.name for c in columns if c.name in ("entity", "month", "item")}
         rows = (r.result.data_array or []) if r.result else []
         return [{c.name: v if v is None or c.name in text else float(v)
                  for c, v in zip(columns, row)} for row in rows]

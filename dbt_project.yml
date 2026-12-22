@@ -12,6 +12,9 @@ vars:
   # the Unity Catalog volume. Override with --vars or RAW_PATH.
   raw_path: >-
     {{ env_var('RAW_PATH', '') }}
+  # Open intercompany differences above this share of the volume invoiced since
+  # January stop the release. An invented value, not a standard.
+  ic_tolerance_pct: 0.5
 
 seeds:
   finance_lakehouse:

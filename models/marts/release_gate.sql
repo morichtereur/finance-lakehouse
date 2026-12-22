@@ -10,7 +10,9 @@
     'stg_gl_lines', 'stg_accounts', 'stg_ar_invoices', 'stg_ap_invoices',
     'raw_inventory_snapshots',
     'fct_pnl_monthly', 'fct_working_capital_monthly', 'fct_dso_definitions',
-    'fct_naive_consolidation', 'expected_figures'
+    'fct_naive_consolidation', 'expected_figures',
+    'stg_ic_postings', 'fct_ic_matching', 'fct_ic_open_items', 'fct_ic_status_monthly',
+    'fct_ic_elimination_monthly'
 ] %}
 
 select

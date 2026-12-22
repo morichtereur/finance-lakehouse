@@ -24,7 +24,8 @@ from upload_raw import CATALOG, connect, raw_files, upload  # noqa: E402
 
 ROOT = Path(__file__).parent.parent
 SCHEMA = "finance_lakehouse_gatetest"
-TABLES = ["pnl_monthly", "working_capital_monthly", "dso_definitions", "naive_consolidation"]
+TABLES = ["pnl_monthly", "working_capital_monthly", "dso_definitions", "naive_consolidation",
+          "ic_open_items", "ic_status_monthly", "ic_elimination_monthly"]
 CAUGHT_BY = "assert_ar_subledger_ties_to_gl"
 
 

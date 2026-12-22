@@ -16,7 +16,8 @@ import duckdb
 import pytest
 
 ROOT = Path(__file__).parent.parent
-PUBLISHED = ["pnl_monthly", "working_capital_monthly", "dso_definitions", "naive_consolidation"]
+PUBLISHED = ["pnl_monthly", "working_capital_monthly", "dso_definitions", "naive_consolidation",
+             "ic_open_items", "ic_status_monthly", "ic_elimination_monthly"]
 
 
 def dbt_build(project: Path) -> tuple[int, dict]:
@@ -96,6 +97,15 @@ FAULTS = {
         "models/marts/fct_working_capital_monthly.sql",
         replace_everywhere("m.month_idx - 11", "m.month_idx - 0"),
         "assert_figures_match_baseline"),
+    "buyer never booked an intercompany invoice": (       # the last invoice of December 2025
+        "data/raw/ic_postings.csv", lambda lines: lines[:-2], "assert_ic_open_within_tolerance"),
+    "intercompany invoice booked against the wrong partner": (
+        "data/raw/ic_postings.csv",
+        lambda lines: lines[:-2] + [x.replace(",PLN,NL01,", ",PLN,DE01,") for x in lines[-2:]],
+        "assert_ic_open_within_tolerance"),
+    "tolerance tightened below what is open": (
+        "dbt_project.yml", replace_everywhere("ic_tolerance_pct: 0.5", "ic_tolerance_pct: 0.01"),
+        "assert_ic_open_within_tolerance"),
 }
 
 

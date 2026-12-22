@@ -191,3 +191,107 @@ models:
         description: Correct GROUP revenue in EUR.
       - name: overstatement_eur
         description: Naive revenue minus governed revenue.
+
+  - name: stg_ic_postings
+    description: Intercompany journals of all three companies, typed and converted at the group rate.
+    columns:
+      - name: entity
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DE01", "NL01", "PL01"]
+      - name: partner_entity
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DE01", "NL01", "PL01"]
+      - name: ic_reference
+        data_tests: [not_null]
+      - name: debit_eur
+        data_tests: [not_null]
+      - name: credit_eur
+        data_tests: [not_null]
+
+  - name: fct_ic_matching
+    description: One row per intercompany invoice, seller next to buyer, with the cause of any difference.
+    columns:
+      - name: ic_reference
+        data_tests: [not_null, unique]
+      - name: cause
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["none", "missing at buyer", "missing at seller", "wrong partner", "wrong amount", "exchange rate", "booked late"]
+
+  - name: fct_ic_open_items
+    description: Open intercompany differences at each month end, per seller, buyer and cause.
+    columns:
+      - name: open_eur
+        data_tests: [not_null]
+
+  - name: fct_ic_status_monthly
+    description: Open differences against invoiced volume per seller, buyer and month end.
+    columns:
+      - name: volume_ytd_eur
+        data_tests: [not_null]
+
+  - name: fct_ic_elimination_monthly
+    description: Group revenue before and after intercompany elimination.
+    columns:
+      - name: month
+        data_tests: [not_null, unique]
+
+  - name: ic_open_items
+    description: Open intercompany differences at each month end. Published only when every reconciliation test passed.
+    columns:
+      - name: month
+        description: Month end as YYYY-MM.
+      - name: seller
+        description: Company that issued the invoice.
+      - name: buyer
+        description: Company that has to book the cost.
+      - name: cause
+        description: Why the two sides differ, as known today.
+      - name: can_stop_release
+        description: False for exchange rate differences, which are only reported.
+      - name: invoices
+        description: Number of invoices with this cause.
+      - name: open_eur
+        description: Open amount in EUR.
+
+  - name: ic_status_monthly
+    description: Open intercompany differences against volume per seller, buyer and month end. Published only when every reconciliation test passed.
+    columns:
+      - name: month
+        description: Month end as YYYY-MM.
+      - name: seller
+        description: Company that issued the invoices.
+      - name: buyer
+        description: Company that has to book the cost.
+      - name: volume_ytd_eur
+        description: Intercompany volume invoiced since January.
+      - name: open_eur
+        description: Open amount that can stop a release.
+      - name: fx_difference_eur
+        description: Exchange rate differences, reported only.
+      - name: open_pct
+        description: Open amount as a percentage of the volume since January.
+      - name: over_tolerance
+        description: True when the open amount is above the tolerance.
+
+  - name: ic_elimination_monthly
+    description: Group revenue before and after intercompany elimination. Published only when every reconciliation test passed.
+    columns:
+      - name: month
+        description: Month as YYYY-MM.
+      - name: revenue_before_eur
+        description: Revenue of all three companies, business with each other included.
+      - name: eliminated_eur
+        description: Intercompany revenue taken out.
+      - name: revenue_after_eur
+        description: Group revenue with third parties only.
+      - name: unmatched_eur
+        description: Intercompany revenue booked by sellers minus cost booked by buyers in the month.

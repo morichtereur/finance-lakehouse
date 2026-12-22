@@ -71,3 +71,20 @@ def test_fx_covers_every_month():
     months = {r["month"] for r in read("fx_rates.csv")}
     expected = {f"{y}-{m:02d}" for y in (2024, 2025) for m in range(1, 13)}
     assert months == expected
+
+
+def test_intercompany_faults_are_exactly_the_planted_ones():
+    sides = defaultdict(dict)
+    for r in read("ic_postings.csv"):
+        if r["account"] in ("4900", "6950"):
+            sides[r["ic_reference"]][r["account"]] = r
+    assert all(len(s) == 2 for s in sides.values()), "every invoice is booked by both sides"
+    late = [s for s in sides.values() if s["4900"]["posting_date"][:7] != s["6950"]["posting_date"][:7]]
+    wrong = [s for s in sides.values() if s["4900"]["invoice_eur"] != s["6950"]["invoice_eur"]]
+    assert sorted(s["4900"]["posting_date"][:7] for s in late) == ["2025-03", "2025-09"]
+    assert sorted(s["4900"]["posting_date"][:7] for s in wrong) == ["2025-08", "2025-11"]
+
+
+def test_ledgers_hold_no_intercompany_accounts():
+    for name in ("gl_DE01.csv", "gl_NL01.csv", "gl_PL01.csv"):
+        assert not {r["account"].strip() for r in read(name)} & {"1250", "2150", "4900", "6950"}

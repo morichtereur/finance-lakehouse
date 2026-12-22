@@ -35,13 +35,16 @@ MONTHLY_GROWTH = 1.015
 ACCOUNTS = [
     ("1000", "Cash and equivalents", "BS", "asset"),
     ("1200", "Trade receivables", "BS", "asset"),
+    ("1250", "Intercompany receivables", "BS", "asset"),
     ("1300", "Inventory", "BS", "asset"),
     ("1500", "Property, plant and equipment", "BS", "asset"),
     ("1590", "Accumulated depreciation", "BS", "asset"),
     ("2100", "Trade payables", "BS", "liability"),
+    ("2150", "Intercompany payables", "BS", "liability"),
     ("3000", "Equity and retained earnings", "BS", "equity"),
     ("4000", "Product revenue", "PL", "revenue"),
     ("4100", "Service revenue", "PL", "revenue"),
+    ("4900", "Intercompany service revenue", "PL", "revenue"),
     ("5000", "Cost of goods sold", "PL", "cogs"),
     ("6000", "Payroll", "PL", "opex"),
     ("6100", "Rent and facilities", "PL", "opex"),
@@ -49,6 +52,7 @@ ACCOUNTS = [
     ("6300", "Travel", "PL", "opex"),
     ("6400", "Other operating expense", "PL", "opex"),
     ("6900", "Depreciation", "PL", "opex"),
+    ("6950", "Intercompany service cost", "PL", "opex"),
 ]
 
 OPEX_ACCOUNTS = ["6100", "6200", "6300", "6400"]
@@ -297,6 +301,7 @@ def generate() -> None:
         {"month": f"{y}-{m:02d}", "currency": "PLN", "rate_to_eur": fx[(y, m)]}
         for y, m in MONTHS
     ])
+    write_dicts(RAW / "ic_postings.csv", intercompany(fx))
     with open(RAW / "chart_of_accounts.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["account", "account_name", "statement", "line"])
@@ -309,6 +314,60 @@ def generate() -> None:
     total_lines = sum(len(j.lines) for e in ents for j in e.journals)
     print(f"journal lines written: {total_lines}")
     print(f"ar invoices: {len(ar_rows)}, ap invoices: {len(ap_rows)}")
+
+
+# Services the three companies charge each other: (seller, buyer, EUR per month).
+# Services only, no goods, so no unrealised profit sits in anyone's inventory.
+IC_FLOWS = [("DE01", "NL01", 62_000), ("DE01", "PL01", 55_000),    # logistics
+            ("NL01", "DE01", 48_000), ("NL01", "PL01", 30_000)]    # IT
+IC_BOOKED_LATE = {("DE01", "PL01", 2025, 3), ("NL01", "DE01", 2025, 9)}
+IC_WRONG_AMOUNT = {("NL01", "DE01", 2025, 8): -120.00, ("DE01", "NL01", 2025, 11): 85.00}
+IC_OLD_RATE = ("PL01", 2025, 6)                                    # booked at the May rate
+
+
+def intercompany(fx: dict) -> list[dict]:
+    """Both sides of every intercompany invoice, as journal lines.
+
+    Invoices are in EUR. Each side books in its own currency and keeps the EUR
+    amount of the invoice next to it. Four things go wrong on purpose: two
+    invoices are booked by the buyer a month late, two are booked with a wrong
+    amount, and PL01 converts June 2025 at the May rate. Payments are left out.
+
+    It has its own random generator, so the other files stay byte for byte the same.
+    """
+    rng, rows, seq = random.Random(SEED + 200), [], 0
+
+    def book(ref, entity, partner, when, invoice_eur, rate, debit, credit):
+        amount = round(invoice_eur * rate, 2)
+        for i, (account, dr, cr) in enumerate([(debit, amount, 0), (credit, 0, amount)], start=1):
+            rows.append({
+                "entity": entity, "doc_id": f"IC-{entity}-{ref}", "line_no": i,
+                "posting_date": when.isoformat(), "account": account,
+                "debit": f"{dr:.2f}", "credit": f"{cr:.2f}",
+                "currency": "PLN" if entity == "PL01" else "EUR",
+                "partner_entity": partner, "ic_reference": ref, "invoice_eur": f"{invoice_eur:.2f}"})
+
+    for y, m in MONTHS:
+        for seller, buyer, base in IC_FLOWS:
+            total = base * 1.006 ** month_index(y, m) * rng.uniform(0.93, 1.07)
+            for i, amount in enumerate(spread_amounts(total, 3, rng)):
+                seq += 1
+                ref = f"{seller}-{buyer}-{seq:04d}"
+                issued = date(y, m, rng.randint(3, 27))
+                key = (seller, buyer, y, m)
+                book(ref, seller, buyer, issued, amount, 1.0, "1250", "4900")
+
+                booked, buyer_amount = issued, amount
+                if i == 0 and key in IC_BOOKED_LATE:
+                    booked = date(y, m + 1, 4)
+                if i == 0 and key in IC_WRONG_AMOUNT:
+                    buyer_amount = round(amount + IC_WRONG_AMOUNT[key], 2)
+                rate = 1.0
+                if buyer == "PL01":
+                    late = (buyer, booked.year, booked.month) == IC_OLD_RATE
+                    rate = fx[(booked.year, booked.month - 1 if late else booked.month)]
+                book(ref, buyer, seller, booked, buyer_amount, rate, "6950", "2150")
+    return rows
 
 
 def write_gl(ent: Entity) -> None:

@@ -14,7 +14,7 @@ RAW = ROOT / "data" / "raw"
 
 def test_copies_every_file_unchanged(tmp_path):
     names = load_landing.copy_files(RAW, tmp_path, "none")
-    assert len(names) == 9
+    assert len(names) == 10
     assert all((tmp_path / n).read_bytes() == (RAW / n).read_bytes() for n in names)
 
 

@@ -14,13 +14,13 @@ Three entities export their ledgers differently. Hamburg uses decimal commas, an
 
 ```mermaid
 flowchart LR
-  A[9 raw CSVs] --> B[Unity Catalog volume]
+  A[10 raw CSVs] --> B[Unity Catalog volume]
   B --> C[raw<br/>Delta tables]
   C --> D[staging<br/>dates, FX, duplicates]
-  D --> E[audit<br/>marts + 46 tests]
+  D --> E[audit<br/>marts + 65 tests]
   E -->|all pass| F[published marts]
   E -->|any fail| X[publish skipped]
-  F --> G[10 fixed queries]
+  F --> G[12 fixed queries]
   Q[question] --> P[model picks query<br/>and parameters]
   P --> G --> W[model writes text<br/>with placeholders]
   W --> K[code inserts and<br/>checks figures] --> R[answer]
@@ -39,7 +39,22 @@ A: The cash conversion cycle fell by 10.10 days. The largest effect was the DPO 
 
 ![Run history of the job on Databricks: load and build both succeeded, 2 min 34 s](docs/databricks-job.png)
 
+## Intercompany
+
+The three companies charge each other for logistics and IT. Every invoice is matched between seller and buyer, and the seller's figure leads.
+
+| Planted in the data | What the pipeline does |
+|---|---|
+| Hamburg invoices Kraków in March 2025, Kraków books it in April | €14,868 open at the end of March, gone in April |
+| Amsterdam's August invoice is booked €120 too low in Hamburg | €120 stays open |
+| Kraków converts June at the May rate | reported, never stops a release |
+| Test: the buyer never books a December invoice | over the tolerance, nothing is published |
+
+A release stops when a seller and buyer have more than 0.5% of their volume since January open at the latest month end. Elimination takes 2025 revenue from €50.1m to €47.5m, which equals what was invoiced to customers.
+
 ## Results
+
+The Databricks and agent rows were measured before the intercompany part was added.
 
 | Check | Result |
 |---|---|
@@ -54,7 +69,7 @@ A: The cash conversion cycle fell by 10.10 days. The largest effect was the DPO 
 | Median time per question | 2.6 s |
 | Cost per 100 questions, list price | $0.04 |
 | Bundle deployed from GitHub, job run on Databricks (`dev`) | passed, 2 min 36 s |
-| GitHub Actions: DuckDB build, 112 tests, Databricks SQL on Spark | passed |
+| GitHub Actions: DuckDB build, 128 tests, Databricks SQL on Spark | passed |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Reports: `evals/results/`.
 
@@ -69,6 +84,7 @@ In the run before, the agent compared July with September for Q3 instead of June
 - One run per version. The two latest differ by one question, which says little about variation. The held-out questions were written by the same author as the fixes.
 - Nine of 58 questions took a minute or more, probably Free Edition rate limiting.
 - The four published tables are replaced one after another, not in one transaction.
+- Intercompany covers services only: no goods, so no unrealised profit in inventory, and no payments or loans. The tolerance is invented.
 - The data is small and clean apart from planted faults. Nothing here shows scale.
 - Built on Databricks Free Edition: non-commercial use only.
 

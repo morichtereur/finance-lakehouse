@@ -196,3 +196,26 @@ def test_a_change_in_the_first_quarter_of_the_data_is_refused(store):
     """It needs December 2023, which the books don't hold."""
     model = Scripted(plan("kpi_change", entity="GROUP", metric="dso", from_month="2024-01", to_month="2024-03"))
     assert Agent(model, store).ask("How did DSO change in Q1 2024?").refused == "outside_data"
+
+
+def test_open_intercompany_items_name_companies_and_cause(store):
+    """Hamburg's March invoice, booked by Krakow in April."""
+    model = Scripted(plan("ic_open_items", month="2025-03"),
+                     {"answer": "{F1} was open. The largest item was DE01 to PL01 with {F2}, booked late by the buyer."})
+    a = Agent(model, store).ask("Which intercompany differences were open in March 2025?")
+    assert not a.rejected and "DE01 to PL01" in a.text
+    assert "cause: booked late" in a.facts["F2"].label
+    assert a.facts["F1"].value == a.facts["F2"].value > 10_000
+
+
+def test_nothing_open_is_an_answer_not_a_refusal(store):
+    model = Scripted(plan("ic_open_items", month="2025-01"), {"answer": "Nothing was open: {F1}."})
+    a = Agent(model, store).ask("Open intercompany differences in January 2025?")
+    assert a.refused is None and a.facts["F1"].value == 0
+
+
+def test_elimination_leads_to_the_reported_group_revenue(store):
+    year = {"from_month": "2025-01", "to_month": "2025-12"}
+    e = store.run(QUERIES["ic_elimination"].sql, year)[0]
+    revenue = store.run(QUERIES["pnl_summary"].sql, {"entity": "GROUP", **year})[0]["revenue"]
+    assert e["before_amount"] - e["eliminated"] == pytest.approx(e["after_amount"]) == pytest.approx(revenue)

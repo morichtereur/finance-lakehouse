@@ -71,7 +71,7 @@ class Query:
     @property
     def totals(self) -> bool:
         """True when the query adds up every month in a range."""
-        return self.name in ("pnl_summary", "naive_overstatement")
+        return self.name in ("pnl_summary", "naive_overstatement", "ic_elimination")
 
 
 WHERE_NOTE = ("The data shows where a change came from, not why customers or suppliers "
@@ -201,6 +201,30 @@ from {schema}.naive_consolidation where month between :from_month and :to_month"
         [Column("naive", "careless revenue, {from_month_label} to {to_month_label}", "eur"),
          Column("governed", "correct revenue, {from_month_label} to {to_month_label}", "eur"),
          Column("overstatement", "overstatement, {from_month_label} to {to_month_label}", "eur")]),
+    Query(
+        "ic_open_items",
+        "Intercompany differences open at one month end: the total, then each seller, buyer and cause, largest first.",
+        {"month": "month"},
+        """with items as (select * from {schema}.ic_open_items where month = :month)
+select 'all companies, exchange rate differences left out' as item, 0 as position,
+    coalesce(sum(case when can_stop_release then open_eur else 0 end), 0) as open_amount from items
+union all
+select seller || ' to ' || buyer || ', cause: ' || cause as item, 1 as position, open_eur as open_amount from items
+order by position, open_amount desc, item""",
+        [Column("open_amount", "open intercompany difference, {item}, {month_label}", "eur")],
+        "",
+        "Give the total first. Then name the largest item with its seller, its buyer and its cause, in the words of "
+        "the results. If the total is zero, say that nothing is open."),
+    Query(
+        "ic_elimination",
+        "Intercompany elimination over a range of months: group revenue before, the amount eliminated, and after.",
+        {"from_month": "month", "to_month": "month"},
+        """select sum(revenue_before_eur) as before_amount, sum(eliminated_eur) as eliminated,
+    sum(revenue_after_eur) as after_amount
+from {schema}.ic_elimination_monthly where month between :from_month and :to_month""",
+        [Column("before_amount", "revenue before intercompany elimination, {from_month_label} to {to_month_label}", "eur"),
+         Column("eliminated", "intercompany revenue eliminated, {from_month_label} to {to_month_label}", "eur"),
+         Column("after_amount", "group revenue after elimination, {from_month_label} to {to_month_label}", "eur")]),
 ]}
 
 
@@ -232,7 +256,7 @@ def check_call(name: str, params: dict) -> dict[str, str]:
                 raise OutsideData(f"{value} is outside {FIRST} to {LAST}")
     if "from_month" in params:
         first, last = params["from_month"], params["to_month"]
-        if first > last or (first == last and name not in ("pnl_summary", "naive_overstatement")):
+        if first > last or (first == last and not QUERIES[name].totals):
             raise BadCall("from_month must be before to_month")
         if name == "kpi_trend" and ALL_MONTHS.index(last) - ALL_MONTHS.index(first) > 11:
             raise BadCall("kpi_trend covers at most 12 months")
