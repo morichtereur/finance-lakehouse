@@ -188,9 +188,10 @@ CASES = [
                  "where a.month = '2025-09' and b.month = '2025-12' and a.entity <> 'GROUP' "
                  "order by abs(b.dso - a.dso) desc limit 1", "days", True)],
          "DE01|NL01|PL01|Hamburg|Amsterdam|Krak", ideal=("dso_drivers", span("2025-09", "2025-12")), holdout=True),
+    # No longer held out: the months of a named quarter were fixed because of this one.
     Case("h5", "why", "What was behind the move in Krakow's cash conversion cycle in Q3 2025?",
          [moved("ccc", "2025-06", "2025-09", "PL01")], "DSO|DIO|DPO",
-         ideal=("ccc_drivers", span("2025-06", "2025-09", entity="PL01")), holdout=True),
+         ideal=("ccc_drivers", span("2025-06", "2025-09", entity="PL01"))),
     Case("h6", "compare", "Who had the longest cash conversion cycle in October 2025?",
          [Expect(f"select max(ccc) from {WC} where month = '2025-10' and entity <> 'GROUP'", "days")],
          "DE01|NL01|PL01|Hamburg|Amsterdam|Krak", ideal=("compare_entities", {"metric": "ccc", "month": "2025-10"}), holdout=True),

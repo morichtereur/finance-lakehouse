@@ -47,24 +47,27 @@ A: The cash conversion cycle fell by 10.10 days. The largest effect was the DPO 
 | 1,272 figures, Databricks vs original DuckDB project | all within 0.005 |
 | One of 7,394 invoices removed, on Databricks | build failed, published tables unchanged |
 | Agent, first run (`gpt-oss-120b`) | 36/43 |
-| Agent, after fixes | 57/58 |
-| of these, held-out questions | 14/15 |
+| Agent, after fixes, on a larger set | 57/58 |
+| Agent, latest run on the current code | 56/58 |
+| of these, held-out questions | 14/14 |
 | Must refuse | 16/16 |
-| Median time per question | 3.8 s |
+| Median time per question | 2.6 s |
 | Cost per 100 questions, list price | $0.04 |
 | Bundle deployed from GitHub, job run on Databricks (`dev`) | passed, 2 min 36 s |
 | GitHub Actions: DuckDB build, 112 tests, Databricks SQL on Spark | passed |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Reports: `evals/results/`.
 
-The miss: for Q3, the agent compared July with September instead of June with September. The figures were real, the period was wrong. Since then, code sets the months whenever a question names one quarter. The agent results above are from before that change, and that question no longer counts as held-out.
+Neither miss in the latest run showed a wrong figure. One answer added "a shorter collection period", a cause the data does not show. One listed the right figure without a sentence, because the model kept repeating the false figure from the question and the checks rejected it three times.
+
+In the run before, the agent compared July with September for Q3 instead of June with September. Code now sets the months whenever a question names one quarter, and that question no longer counts as held-out.
 
 ## Limits
 
 - The checks cover figures, periods and directions, not reasoning in words. A word list catches invented causes, and unusual phrasing could pass.
 - The model can still pick the wrong query, or the wrong months when the question does not name a single quarter.
-- One run per eval, so no measure of variation. The held-out questions were written by the same author as the fixes.
-- Five of 58 questions took a minute, probably Free Edition rate limiting.
+- One run per version. The two latest differ by one question, which says little about variation. The held-out questions were written by the same author as the fixes.
+- Nine of 58 questions took a minute or more, probably Free Edition rate limiting.
 - The four published tables are replaced one after another, not in one transaction.
 - The data is small and clean apart from planted faults. Nothing here shows scale.
 - Built on Databricks Free Edition: non-commercial use only.
