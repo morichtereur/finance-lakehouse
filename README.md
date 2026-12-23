@@ -68,13 +68,29 @@ A release stops when a seller and buyer have more than 0.5% of their volume sinc
 | Median time per question | 2.8 s |
 | Cost per 100 questions, list price | $0.04 |
 | Bundle deployed from GitHub, job run on Databricks (`dev`) | passed, 2 min 36 s |
-| GitHub Actions: DuckDB build, 129 tests, Databricks SQL on Spark | passed |
+| GitHub Actions: DuckDB build, 147 tests, Databricks SQL on Spark | passed |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Reports: `evals/results/`.
 
 None of the three misses showed a wrong figure. Two named the right company but left out its figure. One listed the right figure without a sentence, because the model kept repeating the false figure from the question and the checks rejected it three times.
 
 Earlier runs led to two rules in code: it sets the months whenever a question names one quarter, and it rejects causes the data does not show.
+
+## Compared with Databricks Genie
+
+Genie is Databricks' own tool for questions in plain language. It writes SQL freely. I gave it the same tables, descriptions and business rules, and asked the same 64 questions once. The scoring rules were fixed before the run.
+
+| | This agent | Genie |
+|---|---|---|
+| By the rules set before the run | 62/64 | 55/64 |
+| After reading every answer | 62/64 | 63/64 |
+| Median time per question | 2.8 s | 10.5 s |
+
+The rules were too strict for Genie: on seven "why" questions it named the right cause and both values, but not the difference. Its one real miss was a what-if question it should have declined. This agent scores 62 here and 61 above because the shared rules accept an answer without a full sentence.
+
+So this agent does not answer better, although it was tuned on most of these questions. For questions on clean, published tables I would start with Genie. The agent is worth building where every figure has to come from an approved query and be checked before anyone sees it. This test does not show how often that check would matter.
+
+Rules: `evals/genie_rules.md`. What the rules got wrong: `evals/results/genie/reading.md`.
 
 ## Limits
 
