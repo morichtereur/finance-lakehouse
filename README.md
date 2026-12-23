@@ -8,7 +8,7 @@ All data is synthetic. No client data.
 
 ## Problem
 
-Three entities export their ledgers differently. Hamburg uses decimal commas, and its March 2025 file was loaded twice. Kraków posts in PLN. Adding the files up overstates 2025 revenue by €24.5m, and nothing crashes. A language model on top would explain the wrong number fluently.
+Three entities export their ledgers differently. Hamburg uses decimal commas, and its March 2025 file was loaded twice. Kraków posts in PLN. Adding the files up overstates 2025 revenue by €24.5m, and nothing crashes. Most of it is not the duplicate (€1.8m) but the currency: złoty added as if they were euros (€22.7m). A language model on top would explain the wrong number fluently.
 
 ## How it works
 
@@ -68,7 +68,7 @@ A release stops when a seller and buyer have more than 0.5% of their volume sinc
 | Median time per question | 2.8 s |
 | Cost per 100 questions, list price | $0.04 |
 | Bundle deployed from GitHub, job run on Databricks (`dev`) | passed, 2 min 36 s |
-| GitHub Actions: DuckDB build, 147 tests, Databricks SQL on Spark | passed |
+| GitHub Actions: DuckDB build, 148 tests, Databricks SQL on Spark | passed |
 
 Expected answers come from separate SQL on the marts. Scoring uses rules, not a second model. Reports: `evals/results/`.
 
